@@ -1,6 +1,3 @@
-
-
-
 import streamlit as st
 import sqlite3, json, os
 from google import genai
@@ -17,7 +14,12 @@ def write(q,p):
  db.execute(q,p);db.commit()
 st.title('독심술 AI | MIND READER')
 st.caption('사람을 단정하지 않고 이해하는 기술 · 개인용 로컬 프로토타입')
-key=st.sidebar.text_input('Gemini API key',type='password',value=os.getenv('GEMINI_API_KEY',''))
+default_key=os.getenv('GEMINI_API_KEY','')
+try:
+ default_key=st.secrets.get('GEMINI_API_KEY',default_key)
+except Exception:
+ pass
+key=st.sidebar.text_input('Gemini API key',type='password',value=default_key)
 model=st.sidebar.text_input('Gemini 모델 ID','gemini-2.5-flash')
 with st.sidebar.form('person'):
  name=st.text_input('인물 별칭'); relation=st.text_input('나와의 관계'); duration=st.text_input('알고 지낸 기간',placeholder='예: 1년 6개월'); profile=st.text_area('기본 성향 (사용자의 인상)'); detail=st.text_area('나와의 평소 관계 및 태도',placeholder='예: 업무 자율성을 주지만 반복 실수에는 엄격함')
@@ -94,9 +96,3 @@ with t3:
      act=st.text_area('실제 확인된 반응'); verdict=st.radio('판정',['검증 보류','일치','불일치'])
      if st.form_submit_button('검증 저장') and act.strip() and verdict!='검증 보류':
       write('UPDATE prediction SET actual=?,result=? WHERE id=?',(act,int(verdict=='일치'),i));st.rerun()
-
-
-
-
-
-0건
