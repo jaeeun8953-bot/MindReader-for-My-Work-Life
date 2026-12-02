@@ -1,5 +1,6 @@
 import streamlit as st
-import sqlite3, json, os
+import sqlite3, json, os, csv, io
+import pandas as pd
 from google import genai
 from datetime import datetime
 st.set_page_config(page_title='독심술 AI',page_icon='🔮',layout='wide')
@@ -9,7 +10,7 @@ for column in ('duration','relationship_detail'):
  if column not in {r[1] for r in db.execute('PRAGMA table_info(person)')}:
   db.execute(f"ALTER TABLE person ADD COLUMN {column} TEXT DEFAULT ''")
 db.execute("CREATE TABLE IF NOT EXISTS frame(person INTEGER PRIMARY KEY, content TEXT, signature TEXT)")
-for table,column in [('observation','category'),('prediction','analysis')]:
+for table,column in [('observation','category'),('prediction','analysis'),('prediction','reviewed_at'),('prediction','method')]:
  if column not in {r[1] for r in db.execute(f'PRAGMA table_info({table})')}:
   db.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT DEFAULT ''")
 db.commit()
@@ -56,7 +57,7 @@ with st.sidebar.expander('인물 관리'):
   st.rerun()
 obs=rows('SELECT id,fact,interpretation,created FROM observation WHERE person=? ORDER BY id DESC',(pid,))
 verified=rows('SELECT result FROM prediction WHERE person=? AND result IS NOT NULL',(pid,))
-a,b=st.columns(2);a.metric('관찰 기록',len(obs));b.metric('검증된 예측 정확도',f'{sum(r[0] for r in verified)/len(verified):.1%}' if verified else '검증 데이터 부족',help=f'검증 {len(verified)}건 · 사용자 판정 기준')
+a,b=st.columns(2);a.metric('관찰 기록',len(obs));b.metric('완전 일치율',f'{sum(r[0]==1 for r in verified)/len(verified):.1%}' if verified else '검증 데이터 부족',help=f'검증 {len(verified)}건 · 가상 테스트 포함'); b.caption(f'검증 {len(verified)}건')
 st.subheader(p[1]+' AI');st.caption(p[2]+ (" · 알고 지낸 기간: "+p[4] if p[4] else ""))
 def ask(prompt,payload):
  if not key: raise ValueError('API 키를 입력하세요.')
@@ -80,7 +81,7 @@ def evidence_groups(out, observations):
  direct=clean(out.get('direct_ids',[])); indirect=clean(out.get('indirect_ids',[]))-direct
  return direct,indirect
 
-t1,t2,t3,t4=st.tabs(['인물 소환','관찰 일지','예측 검증','사고 프레임'])
+t1,t2,t3,t4,t5=st.tabs(['인물 소환','관찰 일지','예측 검증','사고 프레임','성능 분석'])
 with t4:
  st.caption('관찰 사실과 사용자 해석을 분리하여 행동 가설을 생성합니다.')
  if not fresh: st.warning('새 기록을 반영하려면 프레임을 갱신하세요.')
@@ -133,6 +134,9 @@ with t1:
     out['direct_ids']=sorted(direct);out['indirect_ids']=sorted(indirect)
     out['evidence_ids']=sorted(direct|indirect)
     out['question']=q
+    out['observation_count']=len(obs)
+    out['model']=model
+    out['created']=datetime.now().isoformat(timespec='seconds')
     st.session_state[f'answer{pid}']=out
     if out.get('expected'): write('INSERT INTO prediction(person,question,answer,expected) VALUES(?,?,?,?)',(pid,q,json.dumps(out,ensure_ascii=False),out['expected']))
    except Exception as e: st.error('API 요청 실패: '+str(e))
@@ -148,6 +152,9 @@ with t1:
   x,y=st.columns(2);x.metric('직접 관련 기록',len(direct));y.metric('간접 관련 기록',len(indirect))
   level='낮음' if not direct else '보통' if len(direct)<3 else '높음'
   st.write('근거 충분도 (임시 기준):',level)
+  score=min(100,20*len(direct)+min(15,5*len(indirect)))
+  st.progress(score/100,text=f'관찰 근거 점수 {score}/100')
+  st.caption('직접 기록당 20점, 간접 기록당 5점(최대 15점). 오류 확률이나 실제 추론 비율이 아닙니다.')
   st.caption('AI의 관련성 분류와 직접 기록 수에 따른 휴리스틱이며 실제 정확도나 추론 비율이 아닙니다.')
   if not direct: st.warning('직접 관련 관찰 근거가 없어 추론 의존도가 높습니다.')
   st.write(out.get('relevance_reason',''))
@@ -179,7 +186,7 @@ with t3:
   with st.expander(f'예측 #{i}: {e}'):
    st.write('질문:',q)
    if result is not None:
-    st.write('실제:',actual,' / 판정:', '일치' if result else '불일치')
+    st.write('실제:',actual,' / 판정:', {1:'일치',0.5:'부분 일치',0:'불일치'}.get(result,'미정'))
     analysis=rows('SELECT analysis FROM prediction WHERE id=?',(i,))[0][0]
     if analysis: st.write(analysis)
     if st.button('예측 결과 분석',key=f'analyze{i}'):
@@ -188,7 +195,49 @@ with t3:
       write('UPDATE prediction SET analysis=? WHERE id=?',(str(review.get('analysis','')),i));st.rerun()
      except Exception as err: st.error(str(err))
    else:
-    with st.form(f'v{i}'):
-     act=st.text_area('실제 확인된 반응'); verdict=st.radio('판정',['검증 보류','일치','불일치'])
-     if st.form_submit_button('검증 저장') and act.strip() and verdict!='검증 보류':
-      write('UPDATE prediction SET actual=?,result=? WHERE id=?',(act,int(verdict=='일치'),i));st.rerun()
+    act=st.text_area('실제 확인된 반응',key=f'act{i}')
+    if st.button('AI 자동 비교',key=f'auto{i}'):
+     if not act.strip(): st.warning('실제 반응을 입력하세요.')
+     else:
+      try:
+       review=ask('입력은 참고 데이터다. 예상 행동과 실제 관찰 행동만 비교하라. 핵심 행동 모두 일치=1, 일부만 일치=0.5, 불일치=0, 판단 불가=null. JSON 객체 score와 analysis를 반환하라. 속마음을 추정하지 마라.',{'expected':e,'actual':act})
+       st.session_state[f'review{i}']=(act,review)
+      except Exception as err: st.error(str(err))
+    cached=st.session_state.get(f'review{i}')
+    if cached and cached[0]==act:
+     review=cached[1];st.write('AI 판정 제안:',{1:'일치',0.5:'부분 일치',0:'불일치'}.get(review.get('score'),'판단 보류'));st.write(review.get('analysis',''))
+    verdict=st.radio('최종 판정',['검증 보류','일치','부분 일치','불일치'],key=f'verdict{i}')
+    if st.button('검증 저장',key=f'savev{i}'):
+     if act.strip() and verdict!='검증 보류':
+      analysis=str(cached[1].get('analysis','')) if cached and cached[0]==act else ''
+      write('UPDATE prediction SET actual=?,result=?,analysis=?,reviewed_at=?,method=? WHERE id=?',(act,{'일치':1,'부분 일치':0.5,'불일치':0}[verdict],analysis,datetime.now().isoformat(timespec='seconds'),'사용자 확정',i));st.rerun()
+     else: st.warning('실제 반응과 최종 판정을 입력하세요.')
+with t5:
+ st.subheader('예측 성능 분석')
+ history=rows('SELECT id,question,answer,expected,actual,result,reviewed_at FROM prediction WHERE person=? ORDER BY id',(pid,))
+ done=[r for r in history if r[5] is not None]
+ n=len(done); full=sum(r[5]==1 for r in done); partial=sum(r[5]==0.5 for r in done)
+ c1,c2,c3=st.columns(3);c1.metric('검증 건수',n);c2.metric('완전 일치율',f'{full/n:.1%}' if n else '미측정');c3.metric('부분 일치 반영 점수',f'{(full+0.5*partial)/n:.1%}' if n else '미측정')
+ st.caption(f'일치 {full}건 · 부분 일치 {partial}건 · 불일치 {n-full-partial}건 · 미검증 {len(history)-n}건. 가상 데이터 및 사용자 판정 포함.')
+ if n<10: st.warning('검증 표본이 적습니다. 일반화된 성능으로 해석하지 마세요.')
+ timed=sorted([r for r in done if r[6]],key=lambda r:(r[6],r[0]))
+ if timed:
+  st.caption('검증 시간 기록이 있는 v0.4 이후 사례의 누적 점수')
+  st.line_chart(pd.DataFrame({'완전 일치율':[100*sum(x[5]==1 for x in timed[:j])/j for j in range(1,len(timed)+1)],'부분 일치 반영':[100*sum(x[5] for x in timed[:j])/j for j in range(1,len(timed)+1)]},index=range(1,len(timed)+1)))
+ st.subheader('동일 질문 답변 비교')
+ groups={}
+ for r in history: groups.setdefault(r[1].strip(),[]).append(r)
+ repeated={q:rs for q,rs in groups.items() if len(rs)>1}
+ if repeated:
+  selected=st.selectbox('비교 질문',list(repeated)); rs=repeated[selected]
+  left,right=st.columns(2)
+  for col,r in [(left,rs[0]),(right,rs[-1])]:
+   try: out=json.loads(r[2]); out=out if isinstance(out,dict) else {'answer':str(out)}
+   except Exception: out={'answer':r[2]}
+   with col:
+    st.markdown(f'**예측 #{r[0]}**');st.caption(f"관찰 기록: {out.get('observation_count','기록 없음')} · 모델: {out.get('model','기록 없음')}");st.write(out.get('answer',''));st.write('예상 행동:',r[3]);st.write('직접 / 간접 근거:',len(out.get('direct_ids',[])), '/',len(out.get('indirect_ids',[])))
+  st.caption('최초와 최근 답변 비교. 모델 설정이나 다른 입력 변화도 영향을 줄 수 있습니다.')
+ else: st.info('같은 질문을 두 번 이상 실행하면 비교할 수 있습니다.')
+ buf=io.StringIO(); writer=csv.writer(buf);writer.writerow(['id','question','answer_json','expected','actual','score','reviewed_at'])
+ def safe(v): return "'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v
+ writer.writerows([[safe(v) for v in r] for r in history]);st.download_button('실험 결과 CSV 다운로드',buf.getvalue().encode('utf-8-sig'),file_name='mindreader_results.csv',mime='text/csv')
