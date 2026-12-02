@@ -1,4 +1,3 @@
-import numpy as np
 import streamlit as st
 import sqlite3, json, os, csv, io
 import pandas as pd
@@ -309,11 +308,22 @@ with t3:
 with t5:
  st.subheader('기존 비교 실험 · 300건')
  st.caption('가상 인물 1명, 질문 30개, 관찰 기록 5단계, 방식별 150건. AI 자동 판정이며 실제 인간관계 정확도가 아닙니다.')
- published=pd.DataFrame([{'관찰 기록': 0, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(36.67), '부분 일치 반영 점수': np.float64(65.0)}, {'관찰 기록': 10, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(33.33), '부분 일치 반영 점수': np.float64(51.67)}, {'관찰 기록': 30, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(50.0), '부분 일치 반영 점수': np.float64(71.67)}, {'관찰 기록': 50, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(40.0), '부분 일치 반영 점수': np.float64(68.33)}, {'관찰 기록': 100, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(73.33), '부분 일치 반영 점수': np.float64(86.67)}, {'관찰 기록': 0, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(30.0), '부분 일치 반영 점수': np.float64(53.33)}, {'관찰 기록': 10, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(26.67), '부분 일치 반영 점수': np.float64(56.67)}, {'관찰 기록': 30, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(53.33), '부분 일치 반영 점수': np.float64(75.0)}, {'관찰 기록': 50, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(50.0), '부분 일치 반영 점수': np.float64(70.0)}, {'관찰 기록': 100, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(76.67), '부분 일치 반영 점수': np.float64(86.67)}])
- st.line_chart(published.pivot(index='관찰 기록',columns='방식',values='부분 일치 반영 점수'))
- st.line_chart(published.pivot(index='관찰 기록',columns='방식',values='완전 일치율'))
+ published=pd.DataFrame([{'관찰 기록': 0, '방식': '전체 기록', '사례': 30, '완전 일치율': 36.67, '부분 일치 반영 점수': 65.0}, {'관찰 기록': 10, '방식': '전체 기록', '사례': 30, '완전 일치율': 33.33, '부분 일치 반영 점수': 51.67}, {'관찰 기록': 30, '방식': '전체 기록', '사례': 30, '완전 일치율': 50.0, '부분 일치 반영 점수': 71.67}, {'관찰 기록': 50, '방식': '전체 기록', '사례': 30, '완전 일치율': 40.0, '부분 일치 반영 점수': 68.33}, {'관찰 기록': 100, '방식': '전체 기록', '사례': 30, '완전 일치율': 73.33, '부분 일치 반영 점수': 86.67}, {'관찰 기록': 0, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': 30.0, '부분 일치 반영 점수': 53.33}, {'관찰 기록': 10, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': 26.67, '부분 일치 반영 점수': 56.67}, {'관찰 기록': 30, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': 53.33, '부분 일치 반영 점수': 75.0}, {'관찰 기록': 50, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': 50.0, '부분 일치 반영 점수': 70.0}, {'관찰 기록': 100, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': 76.67, '부분 일치 반영 점수': 86.67}])
+ import altair as alt
+ c1,c2,c3,c4=st.columns(4)
+ c1.metric('누적 비교 실험','300건')
+ c2.metric('전달 기록 감소율','88.13%')
+ c3.metric('부분 일치 반영 점수','86.67%')
+ c4.metric('완전 일치율','76.67%')
+ st.caption('성능 및 감소율은 관찰 기록 100건 조건의 관련 기억 검색 방식 기준입니다.')
+ for metric in ['부분 일치 반영 점수','완전 일치율']:
+  st.markdown(f'**관찰 기록 수에 따른 {metric} 비교**')
+  chart=alt.Chart(published).mark_line(point=True,strokeWidth=3).encode(x=alt.X('관찰 기록:Q',title='관찰 기록 수 (건)',scale=alt.Scale(domain=[0,100],nice=False),axis=alt.Axis(values=[0,10,30,50,100])),y=alt.Y(metric+':Q',title=metric+' (%)',scale=alt.Scale(domain=[0,100],nice=False),axis=alt.Axis(values=[0,20,40,60,80,100])),color=alt.Color('방식:N',scale=alt.Scale(domain=['전체 기록','관련 기억 검색'],range=['#8799B0','#7955B5']),legend=alt.Legend(title=None,orient='bottom')),tooltip=['방식:N','관찰 기록:Q',alt.Tooltip(metric+':Q',format='.2f')]).properties(height=300).configure(background='white').configure_axis(labelColor='#493577',titleColor='#493577',gridColor='#EAE5F2').configure_legend(labelColor='#493577')
+  st.altair_chart(chart,use_container_width=True)
  st.dataframe(published,hide_index=True,use_container_width=True)
- st.caption('부분 일치 반영 점수: 일치 1점, 부분 일치 0.5점, 불일치 0점. 반복 실험 및 독립 검증 필요.')
+ st.markdown('**연구 결론**')
+ st.write('관찰 기록이 증가함에 따라 전반적인 행동 예측 성능이 향상되었습니다. 100건 조건에서 관련 기억 검색 방식은 전달 기록을 평균 11.87건으로 줄이면서 부분 일치 반영 점수 86.67%를 유지했습니다.')
+ st.caption('부분 일치 반영 점수: 일치 1점, 부분 일치 0.5점, 불일치 0점. 가상 인물 한 명에 대한 AI 자동 판정 결과이며 실제 인간관계 정확도가 아닙니다. 응답 및 판정 변동성이 있어 반복 실험과 독립 검증이 필요합니다. 전달 기록 감소율은 토큰 또는 비용 감소율이 아닙니다.')
  st.subheader('예측 성능 분석')
  history=rows('SELECT id,question,answer,expected,actual,result,reviewed_at FROM prediction WHERE person=? ORDER BY id',(pid,))
  done=[r for r in history if r[5] is not None]
