@@ -269,12 +269,14 @@ with t6:
     for k,(n,i) in enumerate(todo):
      case=tests[i]
      try:
-      pred=ask('가상 인물의 관찰 기록만 참고하여 질문에 대한 검증 가능한 행동 예측 한 가지를 생성하라. 정보 부족은 인정하라. JSON 객체 expected 문자열 반환.',{'observations':train[:n],'question':case['question']})
+      pred=ask('가상 인물 행동 예측 통제 실험이다. 관찰 기록이 0건이어도 일반적인 상황을 기반으로 검증 가능한 행동 가설 한 가지를 제시하라. 정보 부족을 인정하되 가능한 경우 예측하라. 불가능하면 빈 문자열로 보류하라. 반드시 expected 키에 문자열을 담은 JSON 객체로 반환하라.',{'observations':train[:n],'question':case['question']})
       expected=pred.get('expected','')
-      if not isinstance(expected,str) or not expected.strip(): raise ValueError('예측 없음')
+      if not isinstance(expected,str) or not expected.strip():
+       state[(n,i)]={'observations':n,'test_id':i+1,'question':case['question'],'expected':'','actual':case['actual'],'score':None,'analysis':'예측 보류 또는 응답 형식 불충분','model':model,'status':'예측 없음'}
+       bar.progress((k+1)/len(todo));continue
       judge=ask('예측 행동과 가상 정답을 비교한다. 핵심 행동 모두 일치 1, 일부 일치 0.5, 불일치 0, 판단 불가 null. JSON score 및 analysis 반환.',{'expected':expected,'actual':case['actual']})
       score=judge.get('score'); score=score if type(score) in (int,float) and score in (0,0.5,1) else None
-      state[(n,i)]={'observations':n,'test_id':i+1,'question':case['question'],'expected':expected,'actual':case['actual'],'score':score,'analysis':str(judge.get('analysis','')),'model':model}
+      state[(n,i)]={'observations':n,'test_id':i+1,'question':case['question'],'expected':expected,'actual':case['actual'],'score':score,'analysis':str(judge.get('analysis','')),'model':model,'status':'판정 완료' if score is not None else '판정 보류'}
      except Exception as err:
       st.error(f'{n}건 / 질문 {i+1}: {err} — 다시 실행하면 미완료 사례부터 진행합니다.');break
      bar.progress((k+1)/len(todo))
@@ -283,7 +285,7 @@ with t6:
     df=pd.DataFrame(list(state.values())); summary=[]
     for n,g in df.groupby('observations'):
      valid=g[g.score.notna()]; count=len(valid)
-     summary.append({'관찰 건수':n,'완료':len(g),'판정 가능':count,'완전 일치율':100*(valid.score==1).mean() if count else None,'부분 일치 반영':100*valid.score.mean() if count else None})
+     summary.append({'관찰 건수':n,'완료':len(g),'판정 가능':count,'보류':len(g)-count,'판정 가능 비율(%)':100*count/len(g),'전체 완료 기준 일치율(%)':100*(valid.score==1).sum()/len(g),'완전 일치율':100*(valid.score==1).mean() if count else None,'부분 일치 반영':100*valid.score.mean() if count else None})
     report=pd.DataFrame(summary).set_index('관찰 건수');st.dataframe(report);st.line_chart(report[['완전 일치율','부분 일치 반영']]);st.dataframe(df)
     st.download_button('자동 실험 결과 CSV',df.to_csv(index=False).encode('utf-8-sig'),'experiment.csv','text/csv')
     st.warning('가상 사례 및 AI 판정 결과입니다. 미완료 그룹끼리의 비교는 잠정적이며 실제 인간의 마음이나 예측 정확도를 증명하지 않습니다. 세션 종료 전 CSV를 저장하세요.')
