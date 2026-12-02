@@ -19,6 +19,25 @@ people=rows('SELECT * FROM person')
 if not people: st.info('왼쪽에서 가상의 인물 또는 별칭을 등록하세요.');st.stop()
 pid=st.sidebar.selectbox('인물 소환',[p[0] for p in people],format_func=lambda i:next(p[1] for p in people if p[0]==i))
 p=next(p for p in people if p[0]==pid)
+with st.sidebar.expander('인물 관리'):
+ with st.form(f'edit_person_{pid}'):
+  new_name=st.text_input('별칭 수정',value=p[1])
+  new_relation=st.text_input('관계 수정',value=p[2])
+  new_profile=st.text_area('기본 성향 수정',value=p[3])
+  if st.form_submit_button('수정 저장'):
+   if new_name.strip():
+    write('UPDATE person SET name=?,relation=?,profile=? WHERE id=?',(new_name.strip(),new_relation,new_profile,pid));st.rerun()
+   else: st.warning('별칭을 입력하세요.')
+ st.warning('삭제하면 해당 인물의 관찰 기록과 예측 검증 기록도 삭제됩니다.')
+ confirm=st.checkbox('모든 관련 기록 삭제에 동의합니다',key=f'delete_confirm_{pid}')
+ if st.button('인물 삭제',key=f'delete_{pid}',disabled=not confirm):
+  with db:
+   db.execute('DELETE FROM observation WHERE person=?',(pid,))
+   db.execute('DELETE FROM prediction WHERE person=?',(pid,))
+   db.execute('DELETE FROM person WHERE id=?',(pid,))
+  for k in (f'answer{pid}',f'q{pid}'):
+   st.session_state.pop(k,None)
+  st.rerun()
 obs=rows('SELECT id,fact,interpretation,created FROM observation WHERE person=? ORDER BY id DESC',(pid,))
 verified=rows('SELECT result FROM prediction WHERE person=? AND result IS NOT NULL',(pid,))
 a,b=st.columns(2);a.metric('관찰 기록',len(obs));b.metric('검증된 예측 정확도',f'{sum(r[0] for r in verified)/len(verified):.1%}' if verified else '검증 데이터 부족',help=f'검증 {len(verified)}건 · 사용자 판정 기준')
