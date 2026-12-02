@@ -4,7 +4,10 @@ import pandas as pd
 from google import genai
 from datetime import datetime
 st.set_page_config(page_title='독심술 AI',page_icon='🔮',layout='wide')
-db=sqlite3.connect('mind_reader.db',check_same_thread=False)
+# Session-isolated prototype: no shared database on public deployment.
+if 'private_db' not in st.session_state:
+ st.session_state.private_db=sqlite3.connect(':memory:',check_same_thread=False)
+db=st.session_state.private_db
 db.executescript('''CREATE TABLE IF NOT EXISTS person(id INTEGER PRIMARY KEY, name TEXT, relation TEXT, profile TEXT); CREATE TABLE IF NOT EXISTS observation(id INTEGER PRIMARY KEY, person INTEGER, fact TEXT, interpretation TEXT, created TEXT); CREATE TABLE IF NOT EXISTS prediction(id INTEGER PRIMARY KEY, person INTEGER, question TEXT, answer TEXT, expected TEXT, actual TEXT, result INTEGER);''')
 for column in ('duration','relationship_detail'):
  if column not in {r[1] for r in db.execute('PRAGMA table_info(person)')}:
@@ -17,8 +20,26 @@ db.commit()
 def rows(q,p=()): return db.execute(q,p).fetchall()
 def write(q,p):
  db.execute(q,p);db.commit()
-st.title('독심술 AI | MIND READER')
-st.caption('사람을 단정하지 않고 이해하는 기술 · 개인용 로컬 프로토타입')
+st.markdown("""<style>
+.stApp {background:#101525;color:#edf0fa;}
+[data-testid="stSidebar"] {background:#171d30;}
+[data-testid="stMetric"] {background:#1d253b;border:1px solid #343e59;border-radius:16px;padding:18px;}
+[data-testid="stForm"] {border:1px solid #343e59;border-radius:16px;}
+.stButton button,.stFormSubmitButton button {border-radius:12px;border:1px solid #8472d4;background:#352b60;color:#fff;}
+.stTabs [data-baseweb="tab-list"] {gap:10px;flex-wrap:wrap;}
+.stTabs [data-baseweb="tab"] {padding:12px 8px;}
+.mr-hero {padding:26px 30px;border:1px solid #51466e;border-radius:22px;background:linear-gradient(115deg,#242b49,#352650);margin-bottom:20px;}
+.mr-hero small {color:#c8b9ff;letter-spacing:3px;}.mr-hero h1 {color:#fff;margin:8px 0;font-size:36px;}.mr-hero p {color:#e1dbf5;margin:0;}
+</style><div class="mr-hero"><small>MIND READER · RELATIONSHIP INTELLIGENCE</small><h1>독심술 AI</h1><p>차마 그 사람에게 묻지 못했던 질문. 관찰을 통해 상대를 이해하는 새로운 방법.</p></div>""",unsafe_allow_html=True)
+st.caption('실제 속마음을 읽는 서비스가 아닙니다. 관찰 기록을 바탕으로 가능한 행동과 해석을 제안합니다.')
+st.sidebar.caption('가상 인물 또는 별칭만 사용하세요. 기록은 현재 세션에만 유지되며 새 세션에서는 사라집니다. 질문과 관련 기록은 Gemini API로 전송됩니다.')
+if st.sidebar.button('시연용 팀장님 불러오기'):
+ if not rows('SELECT id FROM person WHERE name=?',('시연용 팀장님',)):
+  write('INSERT INTO person(name,relation,profile,duration,relationship_detail) VALUES(?,?,?,?,?)',('시연용 팀장님','직장 상사','효율과 책임을 중시하는 편','1년 6개월','업무 자율성을 주지만 반복 실수에는 엄격함'))
+  demo_id=rows('SELECT id FROM person WHERE name=?',('시연용 팀장님',))[0][0]
+  for fact in ['업무 보고에서 결론과 다음 일정을 먼저 물었다.','일정 지연을 보고하자 원인과 해결 방안을 확인했다.','팀원이 실수했을 때 재발 방지 방법을 함께 논의했다.']:
+   write('INSERT INTO observation(person,fact,interpretation,created,category) VALUES(?,?,?,?,?)',(demo_id,fact,'',datetime.now().isoformat(timespec='minutes'),'가상 시연'))
+ st.rerun()
 default_key=os.getenv('GEMINI_API_KEY','')
 try:
  default_key=st.secrets.get('GEMINI_API_KEY',default_key)
@@ -30,7 +51,7 @@ with st.sidebar.form('person'):
  name=st.text_input('인물 별칭'); relation=st.text_input('나와의 관계'); duration=st.text_input('알고 지낸 기간',placeholder='예: 1년 6개월'); profile=st.text_area('기본 성향 (사용자의 인상)'); detail=st.text_area('나와의 평소 관계 및 태도',placeholder='예: 업무 자율성을 주지만 반복 실수에는 엄격함')
  if st.form_submit_button('인물 등록') and name.strip(): write('INSERT INTO person(name,relation,profile,duration,relationship_detail) VALUES(?,?,?,?,?)',(name,relation,profile,duration,detail))
 people=rows('SELECT * FROM person')
-if not people: st.info('왼쪽에서 가상의 인물 또는 별칭을 등록하세요.');st.stop()
+if not people: st.info('왼쪽에서 시연용 팀장님을 불러오거나 가상의 인물을 등록하세요.');st.stop()
 pid=st.sidebar.selectbox('인물 소환',[p[0] for p in people],format_func=lambda i:next(p[1] for p in people if p[0]==i))
 p=next(p for p in people if p[0]==pid)
 with st.sidebar.expander('인물 관리'):
@@ -143,7 +164,9 @@ with t2:
    if st.checkbox('삭제 확인',key=f'confirm_obs{oid}') and st.button('기록 삭제',key=f'del_obs{oid}'):
     write('DELETE FROM observation WHERE id=?',(oid,));st.rerun()
 with t1:
- q=st.text_area('어떤 상황이 궁금한가요?',key=f'q{pid}')
+ st.markdown('### 오늘은 어떤 생각이 궁금한가요?')
+ st.caption('상대방에게 직접 묻기 어려운 상황을 입력해 보세요.')
+ q=st.text_area('어떤 상황이 궁금한가요?',key=f'q{pid}',placeholder='팀장님, 제가 다른 회사로 이직한다고 하면 어떤 반응을 보이실 것 같아요?')
  if st.button('인물에게 물어보기'):
   if not key or not q.strip(): st.warning('API 키와 질문을 입력하세요.')
   else:
@@ -167,7 +190,11 @@ with t1:
  out=st.session_state.get(f'answer{pid}')
  if out:
   st.info('가상 인물 시뮬레이션 — 실제 발언이나 마음이 아닙니다.')
-  st.write(out.get('answer',''))
+  with st.chat_message('user'):
+   st.write(out.get('question',''))
+  with st.chat_message('assistant'):
+   st.caption(p[1]+' · 가상 답변')
+   st.write(out.get('answer',''))
   if 'retrieved_count' in out: st.caption(f"검색된 관찰 기록: {out['retrieved_count']}건 · 문자 유사도 기반, 의미 관련성 보장 없음")
   st.markdown('**다른 가능성**')
   alternatives=out.get('alternatives',[])
