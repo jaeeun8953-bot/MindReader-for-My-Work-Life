@@ -32,7 +32,8 @@ st.markdown("""<style>
 [data-testid="stMetric"] * {color:#493577 !important;}
 .stApp [data-testid="stMain"] h1,.stApp [data-testid="stMain"] h2,.stApp [data-testid="stMain"] h3,.stApp [data-testid="stMain"] h4 {color:white;}
 .stApp [data-testid="stWidgetLabel"] p,.stApp label {color:white !important;}
-.stApp [data-testid="stCaptionContainer"] * {color:#F4EEFF !important;}
+.stApp [data-testid="stCaptionContainer"] * {color:#FFFFFF !important;opacity:1 !important;}
+.stApp [data-testid="stChatMessage"] [data-testid="stCaptionContainer"] * {color:#493577 !important;}
 .stApp [data-testid="stSidebar"] label,.stApp [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,.stApp [data-testid="stSidebar"] [data-testid="stCaptionContainer"] *, .stApp [data-testid="stSidebar"] .stMarkdown p {color:#493577 !important;}
 .stApp [data-testid="stForm"] {border:1px solid #C5B4E5;border-radius:16px;}
 .stApp button[kind="secondary"],.stApp button[kind="primary"],.stButton button,.stFormSubmitButton button,.stDownloadButton button {background:white !important;color:#493577 !important;border:1px solid #DAD0ED !important;border-radius:12px;}
@@ -69,9 +70,10 @@ try:
  default_key=st.secrets.get('GEMINI_API_KEY',default_key)
 except Exception:
  pass
-key=st.sidebar.text_input('Gemini API key',type='password',value=default_key)
-model=st.sidebar.text_input('Gemini 모델 ID','gemini-3.5-flash-lite')
-with st.sidebar.form('person'):
+with st.sidebar.expander('API 설정',expanded=not bool(default_key)):
+ key=st.text_input('Gemini API key',type='password',value=default_key)
+ model=st.text_input('Gemini 모델 ID','gemini-3.5-flash-lite')
+with st.sidebar.expander('＋ 새 인물 등록',expanded=False), st.form('person'):
  name=st.text_input('인물 별칭'); relation=st.text_input('나와의 관계'); duration=st.text_input('알고 지낸 기간',placeholder='예: 1년 6개월'); profile=st.text_area('기본 성향 (사용자의 인상)'); detail=st.text_area('나와의 평소 관계 및 태도',placeholder='예: 업무 자율성을 주지만 반복 실수에는 엄격함')
  if st.form_submit_button('인물 등록') and name.strip(): write('INSERT INTO person(name,relation,profile,duration,relationship_detail) VALUES(?,?,?,?,?)',(name,relation,profile,duration,detail))
 people=rows('SELECT * FROM person')
@@ -148,7 +150,9 @@ def evidence_groups(out, observations):
  direct=clean(out.get('direct_ids',[])); indirect=clean(out.get('indirect_ids',[]))-direct
  return direct,indirect
 
-t1,t2,t3,t4,t5,t6=st.tabs(['인물 소환','관찰 일지','예측 검증','사고 프레임','성능 분석','자동 비교 실험'])
+t1,t2,t3,lab=st.tabs(['인물 소환','관찰 일지','예측 검증','연구실 LAB'])
+with lab:
+ t4,t5,t6=st.tabs(['사고 프레임','성능 분석','자동 비교 실험'])
 with t4:
  st.caption('관찰 사실과 사용자 해석을 분리하여 행동 가설을 생성합니다.')
  if not fresh: st.warning('새 기록을 반영하려면 프레임을 갱신하세요.')
@@ -169,7 +173,7 @@ with t4:
    st.write('추가 관찰:',item.get('missing',''))
 with t2:
  with st.form('obs',clear_on_submit=True):
-  category=st.selectbox('상황 분류',['미분류','업무 보고','일정 지연','실수 대응','의견 충돌','감정 표현','일상 대화','기타']); fact=st.text_area('관찰한 발언과 행동 (사실)'); interpretation=st.text_area('나의 감정과 해석 (선택)')
+  category=st.radio('어떤 상황이었나요?',['업무 보고','일정 지연','실수 대응','의견 충돌','감정 표현','일상 대화','기타'],horizontal=True); situation=st.text_input('무슨 일이 있었나요? (선택)',placeholder='예: 프로젝트 일정이 늦어졌다.'); behavior=st.text_area('상대방은 어떻게 행동했나요?',placeholder='예: 지연 원인과 해결 방안을 먼저 물었다.'); feeling=st.radio('나는 어떻게 느꼈나요?',['선택 안 함','편안함','놀라움','불편함','의아함'],horizontal=True); interpretation=st.text_input('나의 해석 (선택)',placeholder='예: 해결책을 중요하게 생각하는 것 같다.'); fact=('상황: '+situation.strip()+' / ' if situation.strip() else '')+behavior.strip() if behavior.strip() else ''; interpretation=('감정: '+feeling+' / ' if feeling!='선택 안 함' else '')+interpretation
   if st.form_submit_button('기록 저장') and fact.strip():
    write('INSERT INTO observation(person,fact,interpretation,created,category) VALUES(?,?,?,?,?)',(pid,fact,interpretation,datetime.now().isoformat(timespec='minutes'),category));st.rerun()
  with st.expander('관찰 기록 일괄 입력'):
@@ -189,7 +193,13 @@ with t2:
     write('DELETE FROM observation WHERE id=?',(oid,));st.rerun()
 with t1:
  st.markdown('### 오늘은 어떤 생각이 궁금한가요?')
- st.caption('상대방에게 직접 묻기 어려운 상황을 입력해 보세요.')
+ st.caption('궁금한 유형을 선택하면 예시 질문이 채워져요. 자유롭게 수정하세요.')
+ examples={'발언의 의도':'아까 하신 말씀은 어떤 의미였을까요? 상황: ','행동 예측':'제가 이직한다고 하면 어떤 반응을 보이실까요?','대화 방법':'어떻게 말씀드려야 제 의견을 잘 전달할 수 있을까요? 상황: ','관계 이해':'최근 저를 대하는 태도가 달라진 이유는 무엇일까요? 상황: ','의사결정':'새로운 프로젝트를 제안하면 어떻게 판단하실까요?','직접 질문':''}
+ def choose_example(value):
+  st.session_state[f'q{pid}']=value
+ cols=st.columns(3)
+ for j,(label,example) in enumerate(examples.items()):
+  cols[j%3].button(label,key=f'example{pid}_{j}',on_click=choose_example,args=(example,),use_container_width=True)
  q=st.text_area('어떤 상황이 궁금한가요?',key=f'q{pid}',placeholder='팀장님, 제가 다른 회사로 이직한다고 하면 어떤 반응을 보이실 것 같아요?')
  if st.button('인물에게 물어보기'):
   if not key or not q.strip(): st.warning('API 키와 질문을 입력하세요.')
@@ -220,26 +230,27 @@ with t1:
    st.caption(p[1]+' · 가상 답변')
    st.write(out.get('answer',''))
   if 'retrieved_count' in out: st.caption(f"검색된 관찰 기록: {out['retrieved_count']}건 · 문자 유사도 기반, 의미 관련성 보장 없음")
-  st.markdown('**다른 가능성**')
-  alternatives=out.get('alternatives',[])
-  for alt in alternatives if isinstance(alternatives,list) else [alternatives]:
-   if alt: st.write('• '+str(alt))
+  with st.expander('다른 가능성도 있나요?'):
+   alternatives=out.get('alternatives',[])
+   for alt in alternatives if isinstance(alternatives,list) else [alternatives]:
+    if alt: st.write('• '+str(alt))
   direct,indirect=evidence_groups(out,obs)
   x,y=st.columns(2);x.metric('직접 관련 기록',len(direct));y.metric('간접 관련 기록',len(indirect))
   level='낮음' if not direct else '보통' if len(direct)<3 else '높음'
   st.write('근거 충분도 (임시 기준):',level)
   score=min(100,20*len(direct)+min(15,5*len(indirect)))
   st.progress(score/100,text=f'관찰 근거 점수 {score}/100')
-  st.caption('직접 기록당 20점, 간접 기록당 5점(최대 15점). 오류 확률이나 실제 추론 비율이 아닙니다.')
-  st.caption('AI의 관련성 분류와 직접 기록 수에 따른 휴리스틱이며 실제 정확도나 추론 비율이 아닙니다.')
-  if not direct: st.warning('직접 관련 관찰 근거가 없어 추론 의존도가 높습니다.')
-  st.write(out.get('relevance_reason',''))
-  for o in obs:
-   if o[0] in direct|indirect: st.write(f"#{o[0]} · {'직접' if o[0] in direct else '간접'}: {o[1]}")
-  st.write('검증할 행동 예측:',out.get('expected') or '예측 보류')
+  st.caption('관찰 근거 점수는 임시 지표이며 실제 정확도가 아닙니다.')
+  if not direct: st.warning('직접 관찰 근거가 부족해요.')
+  with st.expander('왜 이렇게 답변했나요? · 근거 상세'):
+   st.caption('직접 기록당 20점, 간접 기록당 5점(최대 15점). 오류 확률이 아닙니다.')
+   st.write(out.get('relevance_reason',''))
+   for o in obs:
+    if o[0] in direct|indirect: st.write(f"#{o[0]} · {'직접' if o[0] in direct else '간접'}: {o[1]}")
+   st.write('검증할 행동 예측:',out.get('expected') or '예측 보류')
   if out.get('missing'):
    st.markdown('**추가 관찰 질문**');st.write(out['missing'])
-   with st.form(f'followup{pid}',clear_on_submit=True):
+   with st.expander('기억나는 일이 있어요 · 추가 기록'), st.form(f'followup{pid}',clear_on_submit=True):
     extra=st.text_area('실제로 관찰한 발언이나 행동을 입력하세요. 모르면 비워 두세요.')
     extra_i=st.text_area('나의 해석 (선택)')
     if st.form_submit_button('추가 기록 저장 및 프레임 갱신'):
