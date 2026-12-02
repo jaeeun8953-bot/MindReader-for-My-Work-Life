@@ -25,9 +25,9 @@ st.markdown("""<style>
 [data-testid="stHeader"], [data-testid="stToolbar"] {background:#7964B5 !important;color:white !important;}
 [data-testid="stHeader"] button,[data-testid="stHeader"] svg {color:white !important;}
 [data-testid="stSidebar"] {background:#E9E0F8 !important;color:#493577;}
-.stApp .block-container {max-width:1450px !important;padding:4rem 3rem 3rem !important;}
-.mr-hero {padding:24px 30px;border:1px solid #B9A9E0;border-radius:22px;background:#6852A5;margin-bottom:18px;}
-.mr-hero small {color:#F0E8FF;letter-spacing:3px;}.mr-hero h1 {color:white;margin:8px 0;font-size:36px;}.mr-hero p {color:white;margin:0;}
+.stApp .block-container {max-width:1450px !important;padding:2.5rem 3rem 3rem !important;}
+.mr-hero {padding:12px 20px;border:1px solid #B9A9E0;border-radius:22px;background:#6852A5;margin-bottom:6px;}
+.mr-hero small {color:#F0E8FF;letter-spacing:3px;}.mr-hero h1 {color:white;margin:8px 0;font-size:30px;}.mr-hero p {color:white;margin:0;}
 [data-testid="stMetric"] {background:white;border:1px solid #E4DBF0;border-radius:18px;padding:18px;}
 [data-testid="stMetric"] * {color:#493577 !important;}
 .stApp [data-testid="stMain"] h1,.stApp [data-testid="stMain"] h2,.stApp [data-testid="stMain"] h3,.stApp [data-testid="stMain"] h4 {color:white;}
@@ -44,7 +44,7 @@ st.markdown("""<style>
 .stApp [role="tab"] *, .stApp [role="tab"] {color:#493577 !important;opacity:1 !important;}
 .stApp [role="tab"][aria-selected="true"] {background:white !important;box-shadow:0 2px 8px #49357744;}
 .stApp [role="tab"][aria-selected="true"] * {font-weight:700 !important;}
-.stApp [data-baseweb="tab-highlight"],.stApp [data-baseweb="tab-border"] {display:none !important;}
+.stApp [data-testid="stTabs"] [data-baseweb="tab-highlight"],.stApp [data-baseweb="tab-highlight"],.stApp [data-baseweb="tab-border"] {display:none !important;}
 .stApp [data-baseweb="input"],.stApp [data-baseweb="textarea"],.stApp [data-baseweb="select"] > div {background:white !important;color:#493577 !important;border-color:#DAD0ED !important;}
 .stApp input,.stApp textarea {background:white !important;color:#493577 !important;font-size:1rem !important;}
 .stApp input::placeholder,.stApp textarea::placeholder {color:#75658F !important;opacity:1;}
@@ -55,6 +55,9 @@ st.markdown("""<style>
 .stApp [data-testid="stChatMessage"] p,.stApp [data-testid="stChatMessage"] li {color:#493577 !important;}
 .stApp [data-testid="stMarkdownContainer"] p {line-height:1.6;}
 @media(max-width:768px){.stApp .block-container {padding:3.5rem 1rem 2rem !important;}.stApp [role="tab"] {padding:8px !important;}}
+div[class*="st-key-example"] button {min-height:76px;white-space:pre-line;}
+div[class*="st-key-example"] button[kind="primary"] {background:#E5D8FF !important;border:2px solid #493577 !important;}
+.stApp [data-testid="stCaptionContainer"] {opacity:1 !important;}
 </style><div class="mr-hero"><small>MIND READER · RELATIONSHIP INTELLIGENCE</small><h1>독심술 AI</h1><p>차마 그 사람에게 묻지 못했던 질문. 관찰을 통해 상대를 이해하는 새로운 방법.</p></div>""",unsafe_allow_html=True)
 st.caption('실제 속마음을 읽는 서비스가 아닙니다. 관찰 기록을 바탕으로 가능한 행동과 해석을 제안합니다.')
 st.sidebar.caption('가상 인물 또는 별칭만 사용하세요. 기록은 현재 세션에만 유지되며 새 세션에서는 사라집니다. 질문과 관련 기록은 Gemini API로 전송됩니다.')
@@ -104,8 +107,7 @@ with st.sidebar.expander('인물 관리'):
   st.rerun()
 obs=rows('SELECT id,fact,interpretation,created FROM observation WHERE person=? ORDER BY id DESC',(pid,))
 verified=rows('SELECT result FROM prediction WHERE person=? AND result IS NOT NULL',(pid,))
-a,b=st.columns(2);a.metric('관찰 기록',len(obs));b.metric('완전 일치율',f'{sum(r[0]==1 for r in verified)/len(verified):.1%}' if verified else '검증 데이터 부족',help=f'검증 {len(verified)}건 · 가상 테스트 포함'); b.caption(f'검증 {len(verified)}건')
-st.subheader(p[1]+' AI');st.caption(p[2]+ (" · 알고 지낸 기간: "+p[4] if p[4] else ""))
+st.subheader('👤 '+p[1]+' AI');st.caption(p[2]+ (" · 알고 지낸 기간: "+p[4] if p[4] else "")+f' · 관찰 기록 {len(obs)}건')
 def ask(prompt,payload):
  if not key: raise ValueError('API 키를 입력하세요.')
  with genai.Client(api_key=key) as client:
@@ -195,11 +197,12 @@ with t1:
  st.markdown('### 오늘은 어떤 생각이 궁금한가요?')
  st.caption('궁금한 유형을 선택하면 예시 질문이 채워져요. 자유롭게 수정하세요.')
  examples={'발언의 의도':'아까 하신 말씀은 어떤 의미였을까요? 상황: ','행동 예측':'제가 이직한다고 하면 어떤 반응을 보이실까요?','대화 방법':'어떻게 말씀드려야 제 의견을 잘 전달할 수 있을까요? 상황: ','관계 이해':'최근 저를 대하는 태도가 달라진 이유는 무엇일까요? 상황: ','의사결정':'새로운 프로젝트를 제안하면 어떻게 판단하실까요?','직접 질문':''}
- def choose_example(value):
+ def choose_example(value,j):
   st.session_state[f'q{pid}']=value
+  st.session_state[f'choice{pid}']=j
  cols=st.columns(3)
  for j,(label,example) in enumerate(examples.items()):
-  cols[j%3].button(label,key=f'example{pid}_{j}',on_click=choose_example,args=(example,),use_container_width=True)
+  cols[j%3].button(['💬 무슨 뜻일까?','🔮 어떻게 반응할까?','🗣️ 어떻게 말할까?','🤝 나를 어떻게 볼까?','⚖️ 어떤 선택을 할까?','✏️ 직접 물어볼래요'][j]+'\n'+label,key=f'example{pid}_{j}',on_click=choose_example,args=(example,j),type='primary' if st.session_state.get(f'choice{pid}')==j else 'secondary',use_container_width=True)
  q=st.text_area('어떤 상황이 궁금한가요?',key=f'q{pid}',placeholder='팀장님, 제가 다른 회사로 이직한다고 하면 어떤 반응을 보이실 것 같아요?')
  if st.button('인물에게 물어보기'):
   if not key or not q.strip(): st.warning('API 키와 질문을 입력하세요.')
@@ -224,49 +227,52 @@ with t1:
  out=st.session_state.get(f'answer{pid}')
  if out:
   st.info('가상 인물 시뮬레이션 — 실제 발언이나 마음이 아닙니다.')
-  with st.chat_message('user'):
-   st.write(out.get('question',''))
-  with st.chat_message('assistant'):
-   st.caption(p[1]+' · 가상 답변')
-   st.write(out.get('answer',''))
-  if 'retrieved_count' in out: st.caption(f"검색된 관찰 기록: {out['retrieved_count']}건 · 문자 유사도 기반, 의미 관련성 보장 없음")
-  with st.expander('다른 가능성도 있나요?'):
-   alternatives=out.get('alternatives',[])
-   for alt in alternatives if isinstance(alternatives,list) else [alternatives]:
-    if alt: st.write('• '+str(alt))
-  direct,indirect=evidence_groups(out,obs)
-  x,y=st.columns(2);x.metric('직접 관련 기록',len(direct));y.metric('간접 관련 기록',len(indirect))
-  level='낮음' if not direct else '보통' if len(direct)<3 else '높음'
-  st.write('근거 충분도 (임시 기준):',level)
-  score=min(100,20*len(direct)+min(15,5*len(indirect)))
-  st.progress(score/100,text=f'관찰 근거 점수 {score}/100')
-  st.caption('관찰 근거 점수는 임시 지표이며 실제 정확도가 아닙니다.')
-  if not direct: st.warning('직접 관찰 근거가 부족해요.')
-  with st.expander('왜 이렇게 답변했나요? · 근거 상세'):
-   st.caption('직접 기록당 20점, 간접 기록당 5점(최대 15점). 오류 확률이 아닙니다.')
-   st.write(out.get('relevance_reason',''))
-   for o in obs:
-    if o[0] in direct|indirect: st.write(f"#{o[0]} · {'직접' if o[0] in direct else '간접'}: {o[1]}")
-   st.write('검증할 행동 예측:',out.get('expected') or '예측 보류')
-  if out.get('missing'):
-   st.markdown('**추가 관찰 질문**');st.write(out['missing'])
-   with st.expander('기억나는 일이 있어요 · 추가 기록'), st.form(f'followup{pid}',clear_on_submit=True):
-    extra=st.text_area('실제로 관찰한 발언이나 행동을 입력하세요. 모르면 비워 두세요.')
-    extra_i=st.text_area('나의 해석 (선택)')
-    if st.form_submit_button('추가 기록 저장 및 프레임 갱신'):
-     if not extra.strip(): st.warning('관찰 사실을 입력하세요.')
-     else:
-      write('INSERT INTO observation(person,fact,interpretation,created,category) VALUES(?,?,?,?,?)',(pid,extra.strip(),extra_i,datetime.now().isoformat(timespec='minutes'),'추가 질문'))
-      updated=rows('SELECT id,fact,interpretation,created FROM observation WHERE person=? ORDER BY id DESC',(pid,))
-      new_source=dict(source,observations=[{'id':o[0],'fact':o[1],'interpretation':o[2]} for o in updated])
-      sig=hashlib.sha256(json.dumps(new_source,ensure_ascii=False).encode()).hexdigest()
-      try:
-       new_frame=build_frame(new_source)
-       write('INSERT OR REPLACE INTO frame VALUES(?,?,?)',(pid,json.dumps(new_frame,ensure_ascii=False),sig))
-       st.session_state[f'notice{pid}']='추가 기록 저장 및 프레임 갱신 완료. 같은 질문을 다시 실행해 비교하세요.'
-      except Exception:
-       st.session_state[f'notice{pid}']='기록은 저장됐지만 프레임 갱신 실패. 사고 프레임 탭에서 다시 시도하세요.'
-      st.rerun()
+  left_col,right_col=st.columns([1.2,1])
+  with left_col:
+   with st.chat_message('user'):
+    st.write(out.get('question',''))
+   with st.chat_message('assistant'):
+    st.caption(p[1]+' · 가상 답변')
+    st.write(out.get('answer',''))
+   if 'retrieved_count' in out: st.caption(f"검색된 관찰 기록: {out['retrieved_count']}건 · 문자 유사도 기반, 의미 관련성 보장 없음")
+   with st.expander('다른 가능성도 있나요?'):
+    alternatives=out.get('alternatives',[])
+    for alt in alternatives if isinstance(alternatives,list) else [alternatives]:
+     if alt: st.write('• '+str(alt))
+  with right_col:
+   direct,indirect=evidence_groups(out,obs)
+   x,y=st.columns(2);x.metric('직접 관련 기록',len(direct));y.metric('간접 관련 기록',len(indirect))
+   level='낮음' if not direct else '보통' if len(direct)<3 else '높음'
+   st.write('근거 충분도 (임시 기준):',level)
+   score=min(100,20*len(direct)+min(15,5*len(indirect)))
+   st.progress(score/100,text=f'관찰 근거 점수 {score}/100')
+   st.caption('관찰 근거 점수는 임시 지표이며 실제 정확도가 아닙니다.')
+   if not direct: st.warning('직접 관찰 근거가 부족해요.')
+   with st.expander('왜 이렇게 답변했나요? · 근거 상세'):
+    st.caption('직접 기록당 20점, 간접 기록당 5점(최대 15점). 오류 확률이 아닙니다.')
+    st.write(out.get('relevance_reason',''))
+    for o in obs:
+     if o[0] in direct|indirect: st.write(f"#{o[0]} · {'직접' if o[0] in direct else '간접'}: {o[1]}")
+    st.write('검증할 행동 예측:',out.get('expected') or '예측 보류')
+   if out.get('missing'):
+    st.markdown('**추가 관찰 질문**');st.write(out['missing'])
+    with st.expander('기억나는 일이 있어요 · 추가 기록'), st.form(f'followup{pid}',clear_on_submit=True):
+     extra=st.text_area('실제로 관찰한 발언이나 행동을 입력하세요. 모르면 비워 두세요.')
+     extra_i=st.text_area('나의 해석 (선택)')
+     if st.form_submit_button('추가 기록 저장 및 프레임 갱신'):
+      if not extra.strip(): st.warning('관찰 사실을 입력하세요.')
+      else:
+       write('INSERT INTO observation(person,fact,interpretation,created,category) VALUES(?,?,?,?,?)',(pid,extra.strip(),extra_i,datetime.now().isoformat(timespec='minutes'),'추가 질문'))
+       updated=rows('SELECT id,fact,interpretation,created FROM observation WHERE person=? ORDER BY id DESC',(pid,))
+       new_source=dict(source,observations=[{'id':o[0],'fact':o[1],'interpretation':o[2]} for o in updated])
+       sig=hashlib.sha256(json.dumps(new_source,ensure_ascii=False).encode()).hexdigest()
+       try:
+        new_frame=build_frame(new_source)
+        write('INSERT OR REPLACE INTO frame VALUES(?,?,?)',(pid,json.dumps(new_frame,ensure_ascii=False),sig))
+        st.session_state[f'notice{pid}']='추가 기록 저장 및 프레임 갱신 완료. 같은 질문을 다시 실행해 비교하세요.'
+       except Exception:
+        st.session_state[f'notice{pid}']='기록은 저장됐지만 프레임 갱신 실패. 사고 프레임 탭에서 다시 시도하세요.'
+       st.rerun()
   if st.session_state.get(f'notice{pid}'): st.info(st.session_state.pop(f'notice{pid}'))
 with t3:
  for i,q,a,e,actual,result in rows('SELECT id,question,answer,expected,actual,result FROM prediction WHERE person=? ORDER BY id DESC',(pid,)):
@@ -300,6 +306,13 @@ with t3:
       write('UPDATE prediction SET actual=?,result=?,analysis=?,reviewed_at=?,method=? WHERE id=?',(act,{'일치':1,'부분 일치':0.5,'불일치':0}[verdict],analysis,datetime.now().isoformat(timespec='seconds'),'사용자 확정',i));st.rerun()
      else: st.warning('실제 반응과 최종 판정을 입력하세요.')
 with t5:
+ st.subheader('기존 비교 실험 · 300건')
+ st.caption('가상 인물 1명, 질문 30개, 관찰 기록 5단계, 방식별 150건. AI 자동 판정이며 실제 인간관계 정확도가 아닙니다.')
+ published=pd.DataFrame([{'관찰 기록': 0, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(36.67), '부분 일치 반영 점수': np.float64(65.0)}, {'관찰 기록': 10, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(33.33), '부분 일치 반영 점수': np.float64(51.67)}, {'관찰 기록': 30, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(50.0), '부분 일치 반영 점수': np.float64(71.67)}, {'관찰 기록': 50, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(40.0), '부분 일치 반영 점수': np.float64(68.33)}, {'관찰 기록': 100, '방식': '전체 기록', '사례': 30, '완전 일치율': np.float64(73.33), '부분 일치 반영 점수': np.float64(86.67)}, {'관찰 기록': 0, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(30.0), '부분 일치 반영 점수': np.float64(53.33)}, {'관찰 기록': 10, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(26.67), '부분 일치 반영 점수': np.float64(56.67)}, {'관찰 기록': 30, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(53.33), '부분 일치 반영 점수': np.float64(75.0)}, {'관찰 기록': 50, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(50.0), '부분 일치 반영 점수': np.float64(70.0)}, {'관찰 기록': 100, '방식': '관련 기억 검색', '사례': 30, '완전 일치율': np.float64(76.67), '부분 일치 반영 점수': np.float64(86.67)}])
+ st.line_chart(published.pivot(index='관찰 기록',columns='방식',values='부분 일치 반영 점수'))
+ st.line_chart(published.pivot(index='관찰 기록',columns='방식',values='완전 일치율'))
+ st.dataframe(published,hide_index=True,use_container_width=True)
+ st.caption('부분 일치 반영 점수: 일치 1점, 부분 일치 0.5점, 불일치 0점. 반복 실험 및 독립 검증 필요.')
  st.subheader('예측 성능 분석')
  history=rows('SELECT id,question,answer,expected,actual,result,reviewed_at FROM prediction WHERE person=? ORDER BY id',(pid,))
  done=[r for r in history if r[5] is not None]
