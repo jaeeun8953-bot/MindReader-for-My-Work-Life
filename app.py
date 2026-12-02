@@ -21,27 +21,39 @@ def rows(q,p=()): return db.execute(q,p).fetchall()
 def write(q,p):
  db.execute(q,p);db.commit()
 st.markdown("""<style>
-.stApp {background:#101525;color:#edf0fa;}
-[data-testid="stSidebar"] {background:#171d30;}
-[data-testid="stMetric"] {background:#1d253b;border:1px solid #343e59;border-radius:16px;padding:18px;}
-[data-testid="stForm"] {border:1px solid #343e59;border-radius:16px;}
-.stButton button,.stFormSubmitButton button {border-radius:12px;border:1px solid #8472d4;background:#352b60;color:#fff;}
-.stTabs [data-baseweb="tab-list"] {gap:10px;flex-wrap:wrap;}
-.stTabs [data-baseweb="tab"] {padding:12px 8px;}
-.mr-hero {padding:26px 30px;border:1px solid #51466e;border-radius:22px;background:linear-gradient(115deg,#242b49,#352650);margin-bottom:20px;}
-.mr-hero small {color:#c8b9ff;letter-spacing:3px;}.mr-hero h1 {color:#fff;margin:8px 0;font-size:36px;}.mr-hero p {color:#e1dbf5;margin:0;}
-
-.stApp [data-testid="stWidgetLabel"] p, .stApp label, .stApp [data-testid="stMetricLabel"] p, .stApp [data-testid="stMetricValue"], .stApp [data-testid="stExpander"] summary, .stApp [data-testid="stExpander"] summary p {color:#edf0fa !important;}
-.stApp [data-testid="stCaptionContainer"] p {color:#b8c2d9 !important;}
-.stApp [data-baseweb="tab"] {color:#b8c2d9 !important;}
-.stApp [data-baseweb="tab"][aria-selected="true"] {color:#d4c5ff !important;}
-.stApp [data-baseweb="tab-highlight"] {background:#b9a5ff !important;}
-.stApp [data-baseweb="input"], .stApp [data-baseweb="textarea"], .stApp [data-baseweb="select"] > div {background:#20283d !important;color:#edf0fa !important;border-color:#56617d !important;}
-.stApp input,.stApp textarea {background:#20283d !important;color:#edf0fa !important;}
-.stApp input::placeholder,.stApp textarea::placeholder {color:#aab5cd !important;opacity:1;}
-.stApp [data-baseweb="select"] span,.stApp [data-baseweb="select"] svg {color:#edf0fa !important;}
-.stApp [data-testid="stSidebar"] .stMarkdown p {color:#dce3f5;}
-.stApp .block-container {max-width:1250px;padding-top:2rem;}
+.stApp {background:#7964B5 !important;color:#fff;}
+[data-testid="stHeader"], [data-testid="stToolbar"] {background:#7964B5 !important;color:white !important;}
+[data-testid="stHeader"] button,[data-testid="stHeader"] svg {color:white !important;}
+[data-testid="stSidebar"] {background:#E9E0F8 !important;color:#493577;}
+.stApp .block-container {max-width:1450px !important;padding:4rem 3rem 3rem !important;}
+.mr-hero {padding:24px 30px;border:1px solid #B9A9E0;border-radius:22px;background:#6852A5;margin-bottom:18px;}
+.mr-hero small {color:#F0E8FF;letter-spacing:3px;}.mr-hero h1 {color:white;margin:8px 0;font-size:36px;}.mr-hero p {color:white;margin:0;}
+[data-testid="stMetric"] {background:white;border:1px solid #E4DBF0;border-radius:18px;padding:18px;}
+[data-testid="stMetric"] * {color:#493577 !important;}
+.stApp [data-testid="stMain"] h1,.stApp [data-testid="stMain"] h2,.stApp [data-testid="stMain"] h3,.stApp [data-testid="stMain"] h4 {color:white;}
+.stApp [data-testid="stWidgetLabel"] p,.stApp label {color:white !important;}
+.stApp [data-testid="stCaptionContainer"] * {color:#F4EEFF !important;}
+.stApp [data-testid="stSidebar"] label,.stApp [data-testid="stSidebar"] [data-testid="stWidgetLabel"] p,.stApp [data-testid="stSidebar"] [data-testid="stCaptionContainer"] *, .stApp [data-testid="stSidebar"] .stMarkdown p {color:#493577 !important;}
+.stApp [data-testid="stForm"] {border:1px solid #C5B4E5;border-radius:16px;}
+.stApp button[kind="secondary"],.stApp button[kind="primary"],.stButton button,.stFormSubmitButton button,.stDownloadButton button {background:white !important;color:#493577 !important;border:1px solid #DAD0ED !important;border-radius:12px;}
+.stApp .stButton button *, .stApp .stFormSubmitButton button *, .stApp .stDownloadButton button * {color:#493577 !important;}
+.stApp .stButton button:hover,.stApp .stFormSubmitButton button:hover {background:#EDE4FF !important;}
+.stApp [data-baseweb="tab-list"] {gap:8px;flex-wrap:wrap;}
+.stApp [role="tab"] {background:#E9DFF9 !important;border-radius:12px;padding:10px 15px !important;min-height:44px;}
+.stApp [role="tab"] *, .stApp [role="tab"] {color:#493577 !important;opacity:1 !important;}
+.stApp [role="tab"][aria-selected="true"] {background:white !important;box-shadow:0 2px 8px #49357744;}
+.stApp [role="tab"][aria-selected="true"] * {font-weight:700 !important;}
+.stApp [data-baseweb="tab-highlight"],.stApp [data-baseweb="tab-border"] {display:none !important;}
+.stApp [data-baseweb="input"],.stApp [data-baseweb="textarea"],.stApp [data-baseweb="select"] > div {background:white !important;color:#493577 !important;border-color:#DAD0ED !important;}
+.stApp input,.stApp textarea {background:white !important;color:#493577 !important;font-size:1rem !important;}
+.stApp input::placeholder,.stApp textarea::placeholder {color:#75658F !important;opacity:1;}
+.stApp [data-baseweb="select"] span,.stApp [data-baseweb="select"] svg {color:#493577 !important;}
+.stApp [data-testid="stExpander"] summary {background:#F9F6FF !important;border-radius:10px;}
+.stApp [data-testid="stExpander"] summary * {color:#493577 !important;}
+.stApp [data-testid="stChatMessage"] {background:#F9F6FF !important;border-radius:16px;padding:16px;}
+.stApp [data-testid="stChatMessage"] p,.stApp [data-testid="stChatMessage"] li {color:#493577 !important;}
+.stApp [data-testid="stMarkdownContainer"] p {line-height:1.6;}
+@media(max-width:768px){.stApp .block-container {padding:3.5rem 1rem 2rem !important;}.stApp [role="tab"] {padding:8px !important;}}
 </style><div class="mr-hero"><small>MIND READER · RELATIONSHIP INTELLIGENCE</small><h1>독심술 AI</h1><p>차마 그 사람에게 묻지 못했던 질문. 관찰을 통해 상대를 이해하는 새로운 방법.</p></div>""",unsafe_allow_html=True)
 st.caption('실제 속마음을 읽는 서비스가 아닙니다. 관찰 기록을 바탕으로 가능한 행동과 해석을 제안합니다.')
 st.sidebar.caption('가상 인물 또는 별칭만 사용하세요. 기록은 현재 세션에만 유지되며 새 세션에서는 사라집니다. 질문과 관련 기록은 Gemini API로 전송됩니다.')
