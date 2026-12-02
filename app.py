@@ -81,7 +81,7 @@ def evidence_groups(out, observations):
  direct=clean(out.get('direct_ids',[])); indirect=clean(out.get('indirect_ids',[]))-direct
  return direct,indirect
 
-t1,t2,t3,t4,t5=st.tabs(['인물 소환','관찰 일지','예측 검증','사고 프레임','성능 분석'])
+t1,t2,t3,t4,t5,t6=st.tabs(['인물 소환','관찰 일지','예측 검증','사고 프레임','성능 분석','자동 비교 실험'])
 with t4:
  st.caption('관찰 사실과 사용자 해석을 분리하여 행동 가설을 생성합니다.')
  if not fresh: st.warning('새 기록을 반영하려면 프레임을 갱신하세요.')
@@ -241,3 +241,49 @@ with t5:
  buf=io.StringIO(); writer=csv.writer(buf);writer.writerow(['id','question','answer_json','expected','actual','score','reviewed_at'])
  def safe(v): return "'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v
  writer.writerows([[safe(v) for v in r] for r in history]);st.download_button('실험 결과 CSV 다운로드',buf.getvalue().encode('utf-8-sig'),file_name='mindreader_results.csv',mime='text/csv')
+
+with t6:
+ st.subheader('자동 비교 실험실')
+ st.caption('가상 데이터 전용 · 기존 인물 DB와 분리 · 정답은 예측 요청에 포함하지 않습니다.')
+ upload=st.file_uploader('실험 데이터셋 JSON',type=['json'])
+ if upload:
+  try:
+   dataset=json.loads(upload.getvalue()); train=dataset['observations']; tests=dataset['tests']
+   assert isinstance(train,list) and isinstance(tests,list) and train and tests
+   assert all(isinstance(x,str) and x.strip() for x in train)
+   assert all(isinstance(x,dict) and isinstance(x.get('question'),str) and isinstance(x.get('actual'),str) and x['question'].strip() and x['actual'].strip() for x in tests)
+  except Exception:
+   st.error('JSON 형식을 확인하세요. observations 문자열 배열과 tests의 question, actual이 필요합니다.'); dataset=None
+  if dataset:
+   levels=st.multiselect('관찰 데이터 건수',[n for n in [0,10,30,50,100] if n<=len(train)],default=[0,10] if len(train)>=10 else [0])
+   limit=st.slider('검증 질문 수',1,len(tests),min(3,len(tests))) if len(tests)>1 else 1
+   fingerprint=hashlib.sha256(json.dumps([dataset,model,sorted(levels),limit],ensure_ascii=False).encode()).hexdigest()
+   state=st.session_state.setdefault('experiment_runs',{}).setdefault(fingerprint,{})
+   jobs=[(n,i) for n in sorted(levels) for i in range(limit)]
+   st.write(f'총 {len(jobs)}개 예측 · 최대 {2*len(jobs)}회 API 호출 (예측 및 자동 판정)')
+   st.caption('모델 동일, 관찰 기록만 변경. 프레임과 검증 피드백은 제외한 통제 실험. 자동 판정은 참고용입니다.')
+   batch=st.number_input('이번 실행 최대 사례 수',min_value=1,max_value=150,value=3)
+   if st.button('실험 실행 / 이어서 실행',disabled=not jobs or not key):
+    todo=[j for j in jobs if j not in state][:int(batch)]
+    bar=st.progress(0)
+    for k,(n,i) in enumerate(todo):
+     case=tests[i]
+     try:
+      pred=ask('가상 인물의 관찰 기록만 참고하여 질문에 대한 검증 가능한 행동 예측 한 가지를 생성하라. 정보 부족은 인정하라. JSON 객체 expected 문자열 반환.',{'observations':train[:n],'question':case['question']})
+      expected=pred.get('expected','')
+      if not isinstance(expected,str) or not expected.strip(): raise ValueError('예측 없음')
+      judge=ask('예측 행동과 가상 정답을 비교한다. 핵심 행동 모두 일치 1, 일부 일치 0.5, 불일치 0, 판단 불가 null. JSON score 및 analysis 반환.',{'expected':expected,'actual':case['actual']})
+      score=judge.get('score'); score=score if type(score) in (int,float) and score in (0,0.5,1) else None
+      state[(n,i)]={'observations':n,'test_id':i+1,'question':case['question'],'expected':expected,'actual':case['actual'],'score':score,'analysis':str(judge.get('analysis','')),'model':model}
+     except Exception as err:
+      st.error(f'{n}건 / 질문 {i+1}: {err} — 다시 실행하면 미완료 사례부터 진행합니다.');break
+     bar.progress((k+1)/len(todo))
+   st.write(f'완료 {len(state)} / {len(jobs)} 사례')
+   if state:
+    df=pd.DataFrame(list(state.values())); summary=[]
+    for n,g in df.groupby('observations'):
+     valid=g[g.score.notna()]; count=len(valid)
+     summary.append({'관찰 건수':n,'완료':len(g),'판정 가능':count,'완전 일치율':100*(valid.score==1).mean() if count else None,'부분 일치 반영':100*valid.score.mean() if count else None})
+    report=pd.DataFrame(summary).set_index('관찰 건수');st.dataframe(report);st.line_chart(report[['완전 일치율','부분 일치 반영']]);st.dataframe(df)
+    st.download_button('자동 실험 결과 CSV',df.to_csv(index=False).encode('utf-8-sig'),'experiment.csv','text/csv')
+    st.warning('가상 사례 및 AI 판정 결과입니다. 미완료 그룹끼리의 비교는 잠정적이며 실제 인간의 마음이나 예측 정확도를 증명하지 않습니다. 세션 종료 전 CSV를 저장하세요.')
