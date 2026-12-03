@@ -1,2 +1,5 @@
 streamlit>=1.40
 google-genai>=1.0
+
+pypdf>=5
+python-docx>=1.1
