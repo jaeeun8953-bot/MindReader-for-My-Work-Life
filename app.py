@@ -25,6 +25,8 @@ def rows(q,p=()): return db.execute(q,p).fetchall()
 def write(q,p):
  db.execute(q,p);db.commit()
 st.markdown("""<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css');
+
 .stApp {background:#F5F3FA;color:#252238;}
 [data-testid="stHeader"] {background:#F5F3FA;}
 [data-testid="stSidebar"] {background:#EDE8F7;border-right:1px solid #DDD5EB;}
@@ -48,6 +50,24 @@ div[class*="st-key-example"] button[kind="primary"] {background:#E8DFF9;border:2
 .mr-review p {margin:4px 0 12px;line-height:1.65;color:#302A40;font-size:15px;}
 .mr-review small {color:#625B73;font-weight:600;}.mr-quote {background:#F5F2FA;padding:10px 12px;border-radius:6px;}
 @media(max-width:768px){.stApp .block-container {padding:3.5rem 1rem 2rem;}.mr-hero {padding:18px;}}
+.stApp, .stApp [data-testid="stMarkdownContainer"], .stApp input, .stApp textarea, .stApp button, .stApp label, .stApp [role="tab"] {font-family:Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif;}
+.stApp {font-size:15px;letter-spacing:-.015em;}
+.stApp h1,.stApp h2,.stApp h3,.stApp h4 {font-family:Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;letter-spacing:-.035em;line-height:1.35;}
+.stApp h2 {font-size:24px;font-weight:750;}.stApp h3 {font-size:21px;font-weight:700;}.stApp h4 {font-size:16px;font-weight:650;}
+.stApp .block-container {max-width:1240px;padding-top:3.4rem;}
+.mr-hero {padding:24px 30px;margin-bottom:8px;}.mr-hero h1 {font-size:32px;font-weight:800;line-height:1.25;margin:8px 0;}.mr-hero small {font-weight:600;letter-spacing:2.2px;}.mr-hero p {font-size:15px;line-height:1.65;}
+[data-testid="stMarkdownContainer"] p {font-size:15px;line-height:1.75;overflow-wrap:anywhere;}
+[data-testid="stMarkdownContainer"] strong {font-weight:700;}
+[data-testid="stCaptionContainer"] p {font-size:13px;line-height:1.6;color:#625B73;}
+[data-testid="stWidgetLabel"] p {font-size:14px;font-weight:600;}
+[data-testid="stMetricLabel"] p {font-size:13px;font-weight:600;}
+[data-testid="stMetricValue"] {font-size:36px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.045em;color:#493577;}
+[role="tab"] p {font-size:15px;font-weight:600;}[role="tab"][aria-selected="true"] p {font-weight:750;}
+.stButton button p,.stFormSubmitButton button p {font-size:14px;font-weight:650;line-height:1.5;}
+[data-testid="stChatMessage"] {padding:20px 22px;}
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p {line-height:1.8;}
+.mr-review {padding:22px 24px;margin-bottom:16px;}.mr-review h4 {font-size:19px;font-weight:750;margin-bottom:18px;}.mr-review small {display:block;font-size:13px;font-weight:700;color:#625B73;letter-spacing:.015em;}.mr-review p {font-size:15px;line-height:1.75;margin:5px 0 16px;}.mr-review p:last-child {margin-bottom:0;}.mr-review .mr-quote {padding:12px 14px;color:#51495C;}.mr-review .mr-fix {font-weight:600;color:#493577;}
+@media(max-width:768px){.mr-review,[data-testid="stChatMessage"] {padding:16px;}.mr-hero h1 {font-size:28px;}}
 </style><div class="mr-hero"><small>MIND READER · RELATIONSHIP INTELLIGENCE</small><h1>독심술 AI</h1><p>차마 그 사람에게 묻지 못했던 질문. 관찰을 통해 상대를 이해하는 새로운 방법.</p></div>""",unsafe_allow_html=True)
 st.caption('실제 속마음을 읽는 서비스가 아닙니다. 관찰 기록을 바탕으로 가능한 행동과 해석을 제안합니다.')
 st.sidebar.caption('가상 인물 또는 별칭만 사용하세요. 기록은 현재 세션에만 유지되며 새 세션에서는 사라집니다. 질문과 관련 기록은 Gemini API로 전송됩니다.')
@@ -243,6 +263,7 @@ with t1:
     st.write(out.get('question',''))
    with st.chat_message('assistant'):
     st.caption(p[1]+' · 가상 답변')
+    st.markdown('**핵심 분석**')
     st.write(out.get('answer',''))
     if out.get('document_name'):
      st.caption('첨부 문서: '+unquote(str(out['document_name'])))
@@ -256,7 +277,7 @@ with t1:
      if isinstance(item,dict):
       def safe(k):
        v=item.get(k,''); return escape(str(v or ''))
-      st.markdown(f'<div class="mr-review"><h4>{n}. {safe("title") or "보완 항목"}</h4><small>기획안 원문 / 누락 항목</small><p class="mr-quote">{safe("quote")}</p><small>예상 우려</small><p>{safe("concern")}</p><small>추천 수정 방향</small><p>{safe("improvement")}</p><small>관찰 근거</small><p>{safe("basis")}</p></div>',unsafe_allow_html=True)
+      st.markdown(f'<div class="mr-review"><h4>{n}. {safe("title") or "보완 항목"}</h4><small>기획안 원문 / 누락 항목</small><p class="mr-quote">{safe("quote")}</p><small>예상 우려</small><p>{safe("concern")}</p><small>추천 수정 방향</small><p class="mr-fix">{safe("improvement")}</p><small>관찰 근거</small><p>{safe("basis")}</p></div>',unsafe_allow_html=True)
      elif item: st.write(str(item))
    if 'retrieved_count' in out: st.caption(f"검색된 관찰 기록: {out['retrieved_count']}건 · 문자 유사도 기반, 의미 관련성 보장 없음")
    with st.expander('다른 가능성도 있나요?'):
@@ -264,6 +285,7 @@ with t1:
     for alt in alternatives if isinstance(alternatives,list) else [alternatives]:
      if alt: st.write('• '+str(alt))
   with right_col:
+   st.markdown('### 관찰 근거 분석')
    direct,indirect=evidence_groups(out,obs)
    x,y=st.columns(2);x.metric('직접 관련 기록',len(direct));y.metric('간접 관련 기록',len(indirect))
    level='낮음' if not direct else '보통' if len(direct)<3 else '높음'
